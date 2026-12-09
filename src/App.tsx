@@ -1,36 +1,29 @@
-import { convertFileSrc, invoke } from '@tauri-apps/api/core';
-
+import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useState } from 'react';
 import './App.css';
 import { Button } from './components/ui/button';
 
 function App() {
-  const [greetMsg, setGreetMsg] = useState('');
-  const [name, setName] = useState('');
+  const [dbPath, setDbPath] = useState('');
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke('db_init', { name }));
-  }
-
-  const [img, setImg] = useState<string>('');
-
-  const selectImage = async () => {
-    const selected = await open({
-      multiple: false,
-      filters: [
-        {
-          name: 'Images',
-          extensions: ['png', 'jpg', 'jpeg', 'webp'],
-        },
-      ],
+  const initDB = async () => {
+    const path = await open({
+      directory: true,
     });
 
-    if (selected && typeof selected === 'string') {
-      console.log(selected);
-      setImg(convertFileSrc(selected));
-    }
+    console.log(path);
+
+    const final_path: string = await invoke('db_init', { dbPath: path });
+
+    setDbPath(final_path);
+  };
+
+  const closeDB = async () => {
+    const result = await invoke('db_close');
+    console.log(result);
+
+    setDbPath('');
   };
 
   return (
@@ -38,19 +31,12 @@ function App() {
       <div className='flex h-full w-full flex-col items-center justify-center'>
         <h1> hi mak</h1>
 
-        <input
-          type='text'
-          value={name}
-          onChange={e => {
-            setName(e.currentTarget.value);
-          }}
-        />
-        <Button onClick={greet}>Say hi!</Button>
-        <div className='mt-10'>{greetMsg}</div>
+        <p>Current DB: {dbPath}</p>
 
-        <Button onClick={selectImage}>Pick file</Button>
-
-        <img src={img} />
+        <div className='flex w-full justify-evenly'>
+          <Button onClick={initDB}>open</Button>
+          <Button onClick={closeDB}>close</Button>
+        </div>
       </div>
     </main>
   );

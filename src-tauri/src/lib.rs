@@ -1,52 +1,44 @@
-use sqlx::{migrate::MigrateDatabase, sqlite::SqlitePoolOptions};
+use rusqlite::Connection;
 use state::AppState;
+use std::fs;
+use std::path::Path;
+use std::sync::Mutex;
 use tauri::{App, Manager, State};
-use tokio::sync::RwLock;
+
 mod state;
 
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
-async fn db_init(state: State<'_, AppState>, name: &str) -> Result<String, ()> {
-    println!("{:?}", state);
-    let my_db = state.db.read().await;
-    if let Some(existing_db) = my_db.as_ref() {
-        println!("Db exists{:?}", existing_db);
-        return Ok("Done".to_string());
+async fn db_init(state: State<'_, AppState>, db_path: &str) -> Result<String, ()> {
+    println!("Opener");
+    let db_dir = Path::new(db_path).join(".imager");
+
+    fs::create_dir_all(&db_dir).expect("Failed to create directory");
+
+    let db_path = db_dir.join("data.db");
+
+    let conn = Connection::open(&db_path).expect("Couldn't open database");
+
+    let mut sql = state.sql.lock().expect("Couldn't grap mutex");
+
+    *sql = Some(conn);
+
+    Ok(db_path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+async fn db_close(state: State<'_, AppState>) -> Result<String, ()> {
+    let mut sql = state.sql.lock().expect("Couldn't get a lock");
+
+    if let Some(conn) = sql.take() {
+        conn.close().expect("Couldn't close the db");
     }
 
-    drop(my_db);
-
-    let db_url = format!("sqlite:///home/st0pien/repos/imager/{name}.db");
-
-    if !sqlx::Sqlite::database_exists(&db_url)
-        .await
-        .unwrap_or(false)
-    {
-        println!("Here's good");
-        sqlx::Sqlite::create_database(&db_url)
-            .await
-            .expect("Failed to create a database")
-    }
-    println!("Step 1");
-
-    let pool = SqlitePoolOptions::new()
-        .max_connections(5)
-        .connect(&db_url)
-        .await
-        .expect("Failed to connect to db");
-
-    let mut db = state.db.write().await;
-
-    *db = Some(pool);
-
-    println!("{:?}", state);
-
-    Ok("Done".to_string())
+    Ok(String::from("Ok!"))
 }
 
 fn app_setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(AppState {
-        db: RwLock::new(None),
+        sql: Mutex::new(None),
     });
 
     Ok(())
@@ -58,7 +50,7 @@ pub fn run() {
         .setup(app_setup)
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![db_init])
+        .invoke_handler(tauri::generate_handler![db_init, db_close])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

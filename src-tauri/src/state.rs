@@ -1,8 +1,8 @@
-use tokio::sync::RwLock;
+use std::sync::Mutex;
 
-use sqlx::SqlitePool;
+use rusqlite::Connection;
 
 #[derive(Debug)]
 pub struct AppState {
-    pub db: RwLock<Option<SqlitePool>>,
+    pub sql: Mutex<Option<Connection>>,
 }
