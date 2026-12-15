@@ -7,6 +7,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { invoke } from '@tauri-apps/api/core';
 import { open as openFilePicker } from '@tauri-apps/plugin-dialog';
 import { Folder, ImagePlus } from 'lucide-react';
 import './App.css';
@@ -39,7 +40,8 @@ function App() {
       directory: true,
     });
 
-    console.log('Selected', path);
+    const result = await invoke('pick_collection', { path });
+    console.log('Selected', result);
   };
 
   return (

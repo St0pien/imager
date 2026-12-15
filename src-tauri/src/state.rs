@@ -1,8 +1,9 @@
-use std::sync::Mutex;
+use std::sync::{Arc, RwLock};
 
-use rusqlite::Connection;
+use crate::{Collection, CollectionManager};
 
 #[derive(Debug)]
 pub struct AppState {
-    pub sql: Mutex<Option<Connection>>,
+    pub active_collection: RwLock<Option<Arc<Collection>>>,
+    pub collection_manager: CollectionManager,
 }

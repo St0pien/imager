@@ -1,44 +1,81 @@
 use rusqlite::Connection;
+use serde::Serialize;
 use state::AppState;
 use std::fs;
-use std::path::Path;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, RwLock};
 use tauri::{App, Manager, State};
 
 mod state;
 
-#[tauri::command]
-async fn db_init(state: State<'_, AppState>, db_path: &str) -> Result<String, ()> {
-    println!("Opener");
-    let db_dir = Path::new(db_path).join(".imager");
+#[derive(Debug, Serialize)]
+struct ImagerAppError {
+    cause: String,
+}
 
-    fs::create_dir_all(&db_dir).expect("Failed to create directory");
+#[derive(Debug)]
+struct Collection {
+    path: PathBuf,
+    db_connection: Mutex<Connection>,
+}
 
-    let db_path = db_dir.join("data.db");
+#[derive(Debug)]
+struct CollectionManager {}
 
-    let conn = Connection::open(&db_path).expect("Couldn't open database");
+const IMAGER_CACHE_DIR: &str = ".imager";
+const DB_NAME: &str = "imager.db";
 
-    let mut sql = state.sql.lock().expect("Couldn't grap mutex");
+impl CollectionManager {
+    pub fn collection_exists(&self, path: &Path) -> bool {
+        path.join(IMAGER_CACHE_DIR).exists()
+    }
 
-    *sql = Some(conn);
+    pub fn create_collection(&self, path: &Path) -> Result<Collection, ImagerAppError> {
+        let cache_path = path.join(IMAGER_CACHE_DIR);
 
-    Ok(db_path.to_string_lossy().to_string())
+        fs::create_dir_all(&cache_path).map_err(|err| ImagerAppError {
+            cause: err.to_string(),
+        })?;
+
+        let db_path = cache_path.join(DB_NAME);
+        let sqlite_connection = Connection::open(db_path).map_err(|err| ImagerAppError {
+            cause: err.to_string(),
+        })?;
+
+        Ok(Collection {
+            path: path.to_path_buf(),
+            db_connection: Mutex::new(sqlite_connection),
+        })
+    }
 }
 
 #[tauri::command]
-async fn db_close(state: State<'_, AppState>) -> Result<String, ()> {
-    let mut sql = state.sql.lock().expect("Couldn't get a lock");
+async fn pick_collection(state: State<'_, AppState>, path: &str) -> Result<(), ImagerAppError> {
+    let path = Path::new(path);
 
-    if let Some(conn) = sql.take() {
-        conn.close().expect("Couldn't close the db");
-    }
+    let active_collection = if state.collection_manager.collection_exists(path) {
+        panic!("NOT IMPLEMENTED OPENING ")
+    } else {
+        state.collection_manager.create_collection(path)?
+    };
 
-    Ok(String::from("Ok!"))
+    let mut state_collection = state
+        .active_collection
+        .write()
+        .map_err(|err| ImagerAppError {
+            cause: err.to_string(),
+        })?;
+
+    *state_collection = Some(Arc::new(active_collection));
+    drop(state_collection);
+
+    Ok(())
 }
 
 fn app_setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(AppState {
-        sql: Mutex::new(None),
+        active_collection: RwLock::new(None),
+        collection_manager: CollectionManager {},
     });
 
     Ok(())
@@ -50,7 +87,7 @@ pub fn run() {
         .setup(app_setup)
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![db_init, db_close])
+        .invoke_handler(tauri::generate_handler![pick_collection])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
