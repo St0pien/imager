@@ -40,8 +40,13 @@ function App() {
       directory: true,
     });
 
-    const result = await invoke('pick_collection', { path });
-    console.log('Selected', result);
+    try {
+      const result = await invoke('pick_collection', { path });
+      console.log('Selected', result);
+    } catch (err: unknown) {
+      console.log('Instance', typeof err);
+      console.log(err);
+    }
   };
 
   return (

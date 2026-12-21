@@ -31,6 +31,7 @@ impl CollectionManager {
     }
 
     pub fn create_collection(&self, path: &Path) -> Result<Collection, ImagerAppError> {
+        println!("CREATE COLLECTION");
         let cache_path = path.join(IMAGER_CACHE_DIR);
 
         fs::create_dir_all(&cache_path).map_err(|err| ImagerAppError {
@@ -41,6 +42,45 @@ impl CollectionManager {
         let sqlite_connection = Connection::open(db_path).map_err(|err| ImagerAppError {
             cause: err.to_string(),
         })?;
+
+        sqlite_connection
+            .execute(
+                "CREATE TABLE files (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                filename TEXT NOT NULL,
+                filesize INTEGER NOT NULL
+            )",
+                [],
+            )
+            .map_err(|err| ImagerAppError {
+                cause: err.to_string(),
+            })?;
+
+        Ok(Collection {
+            path: path.to_path_buf(),
+            db_connection: Mutex::new(sqlite_connection),
+        })
+    }
+
+    pub fn open_collection(&self, path: &Path) -> Result<Collection, ImagerAppError> {
+        println!("OPEN COLLECTION");
+        let db_path = path.join(IMAGER_CACHE_DIR).join(DB_NAME);
+
+        let sqlite_connection = Connection::open(db_path).map_err(|err| ImagerAppError {
+            cause: err.to_string(),
+        })?;
+
+        let table: String = sqlite_connection
+            .query_row(
+                "SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|err| ImagerAppError {
+                cause: err.to_string(),
+            })?;
+
+        println!("Table: {}", table);
 
         Ok(Collection {
             path: path.to_path_buf(),
@@ -54,7 +94,7 @@ async fn pick_collection(state: State<'_, AppState>, path: &str) -> Result<(), I
     let path = Path::new(path);
 
     let active_collection = if state.collection_manager.collection_exists(path) {
-        panic!("NOT IMPLEMENTED OPENING ")
+        state.collection_manager.open_collection(path)?
     } else {
         state.collection_manager.create_collection(path)?
     };
