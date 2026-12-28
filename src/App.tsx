@@ -49,6 +49,19 @@ function App() {
     }
   };
 
+  const onImport = async () => {
+    const paths = await openFilePicker({
+      multiple: true,
+    });
+
+    try {
+      await invoke('import_images', { paths });
+    } catch (err: unknown) {
+      console.log('Instance', typeof err);
+      console.log(err);
+    }
+  };
+
   return (
     <main
       className={cn(
@@ -99,7 +112,7 @@ function App() {
                         </div>
                       </div>
 
-                      <Button>
+                      <Button onClick={onImport}>
                         <ImagePlus />
                         Import Photos
                       </Button>

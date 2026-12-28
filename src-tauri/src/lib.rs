@@ -1,7 +1,8 @@
 use rusqlite::Connection;
 use serde::Serialize;
 use state::AppState;
-use std::fs;
+use std::fs::{self, FileType, metadata};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 use tauri::{App, Manager, State};
@@ -112,6 +113,22 @@ async fn pick_collection(state: State<'_, AppState>, path: &str) -> Result<(), I
     Ok(())
 }
 
+#[tauri::command]
+async fn import_images(_: State<'_, AppState>, paths: Vec<&str>) -> Result<(), ImagerAppError> {
+    for p in paths {
+        let mtd = metadata(p).map_err(|err| ImagerAppError {
+            cause: err.to_string(),
+        })?;
+        let filetype = mtd.file_type();
+
+        if filetype.is_file() {
+            println!("Metadata {p}: {}B", mtd.size());
+        }
+    }
+
+    Ok(())
+}
+
 fn app_setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(AppState {
         active_collection: RwLock::new(None),
@@ -127,7 +144,7 @@ pub fn run() {
         .setup(app_setup)
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![pick_collection])
+        .invoke_handler(tauri::generate_handler![pick_collection, import_images])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
