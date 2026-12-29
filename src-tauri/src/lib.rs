@@ -1,7 +1,7 @@
-use rusqlite::Connection;
+use rusqlite::{Connection, params};
 use serde::Serialize;
 use state::AppState;
-use std::fs::{self, FileType, metadata};
+use std::fs::{self, metadata};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
@@ -114,15 +114,42 @@ async fn pick_collection(state: State<'_, AppState>, path: &str) -> Result<(), I
 }
 
 #[tauri::command]
-async fn import_images(_: State<'_, AppState>, paths: Vec<&str>) -> Result<(), ImagerAppError> {
-    for p in paths {
-        let mtd = metadata(p).map_err(|err| ImagerAppError {
+async fn import_images(state: State<'_, AppState>, paths: Vec<&str>) -> Result<(), ImagerAppError> {
+    let active_collection = state
+        .active_collection
+        .write()
+        .map_err(|err| ImagerAppError {
             cause: err.to_string(),
         })?;
-        let filetype = mtd.file_type();
 
-        if filetype.is_file() {
-            println!("Metadata {p}: {}B", mtd.size());
+    if let Some(col) = active_collection.clone() {
+        let db_conn = col.db_connection.lock().map_err(|err| ImagerAppError {
+            cause: err.to_string(),
+        })?;
+
+        let mut stmt = db_conn
+            .prepare("INSERT INTO files (filename, filesize) VALUES (?1, ?2)")
+            .map_err(|err| ImagerAppError {
+                cause: err.to_string(),
+            })?;
+
+        for p in paths {
+            let mtd = metadata(p).map_err(|err| ImagerAppError {
+                cause: err.to_string(),
+            })?;
+            let filetype = mtd.file_type();
+
+            if filetype.is_file() {
+                println!("Metadata {p}: {}B", mtd.size());
+            }
+
+            let result = stmt
+                .execute(params![p, mtd.size().cast_signed()])
+                .map_err(|err| ImagerAppError {
+                    cause: err.to_string(),
+                })?;
+
+            println!("Result: {result}");
         }
     }
 
