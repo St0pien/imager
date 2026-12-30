@@ -4,7 +4,7 @@ use std::{
     sync::Mutex,
 };
 
-use rusqlite::Connection;
+use rusqlite::{Connection, params};
 
 use crate::{
     collection::{Collection, CollectionManager},
@@ -17,7 +17,47 @@ pub struct SqliteCollection {
     pub db_connection: Mutex<Connection>,
 }
 
-impl Collection for SqliteCollection {}
+impl Collection for SqliteCollection {
+    fn import_images(&self, paths: Vec<&str>) -> Result<(), ImagerAppError> {
+        let db_conn = self.db_connection.lock().map_err(|err| ImagerAppError {
+            cause: err.to_string(),
+        })?;
+
+        let mut stmt = db_conn
+            .prepare("INSERT INTO files (filename, type, filesize) VALUES (?1, ?2, ?3)")
+            .map_err(|err| ImagerAppError {
+                cause: err.to_string(),
+            })?;
+
+        for p in paths {
+            let meta = fs::metadata(p).map_err(|err| ImagerAppError {
+                cause: err.to_string(),
+            })?;
+
+            if meta.is_file() {
+                let kind = infer::get_from_path(Path::new(p))
+                    .map_err(|err| ImagerAppError {
+                        cause: err.to_string(),
+                    })?
+                    .ok_or(ImagerAppError {
+                        cause: String::from("Unkown filetype"),
+                    })?;
+
+                if kind.matcher_type() == infer::MatcherType::Image {
+                    let result = stmt
+                        .execute(params![p, kind.mime_type(), meta.len().cast_signed()])
+                        .map_err(|err| ImagerAppError {
+                            cause: err.to_string(),
+                        })?;
+
+                    println!("Result: {result}");
+                }
+            }
+        }
+
+        Ok(())
+    }
+}
 
 #[derive(Debug)]
 pub struct SqliteCollectionManager {}
@@ -43,13 +83,30 @@ impl CollectionManager for SqliteCollectionManager {
         })?;
 
         sqlite_connection
-            .execute(
-                "CREATE TABLE files (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                filename TEXT NOT NULL,
-                filesize INTEGER NOT NULL
-            )",
-                [],
+            .execute_batch(
+                "
+                CREATE TABLE files (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    filename TEXT NOT NULL,
+                    type TEXT NOT NULL,
+                    filesize INTEGER NOT NULL
+                );
+
+                CREATE TABLE tags (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL UNIQUE
+                );
+
+                CREATE TABLE filetag (
+                    file_id INTEGER NOT NULL,
+                    tag_id INTEGER NOT NULL,
+
+                    PRIMARY KEY (file_id, tag_id),
+
+                    FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE,
+                    FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
+                );
+            ",
             )
             .map_err(|err| ImagerAppError {
                 cause: err.to_string(),

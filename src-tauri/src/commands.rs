@@ -1,10 +1,9 @@
-use std::{fs, path::Path, sync::Arc};
+use std::{path::Path, sync::Arc};
 
-use rusqlite::params;
 use tauri::State;
 
 use crate::{
-    collection::{CollectionManager, sqlite::SqliteCollectionManager},
+    collection::{Collection, CollectionManager, sqlite::SqliteCollectionManager},
     common::ImagerAppError,
     state::AppState,
 };
@@ -50,34 +49,7 @@ pub async fn import_images(
         })?;
 
     if let Some(col) = active_collection.clone() {
-        let db_conn = col.db_connection.lock().map_err(|err| ImagerAppError {
-            cause: err.to_string(),
-        })?;
-
-        let mut stmt = db_conn
-            .prepare("INSERT INTO files (filename, filesize) VALUES (?1, ?2)")
-            .map_err(|err| ImagerAppError {
-                cause: err.to_string(),
-            })?;
-
-        for p in paths {
-            let mtd = fs::metadata(p).map_err(|err| ImagerAppError {
-                cause: err.to_string(),
-            })?;
-            let filetype = mtd.file_type();
-
-            if filetype.is_file() {
-                println!("Metadata {p}: {}B", mtd.len());
-            }
-
-            let result = stmt
-                .execute(params![p, mtd.len().cast_signed()])
-                .map_err(|err| ImagerAppError {
-                    cause: err.to_string(),
-                })?;
-
-            println!("Result: {result}");
-        }
+        col.import_images(paths)?;
     }
 
     Ok(())

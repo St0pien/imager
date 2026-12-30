@@ -2,13 +2,9 @@ import { useOpenCollection } from '@/lib/ops/open-collection';
 import { useActiveCollectionPath } from '@/lib/queries/collection-path';
 import { invoke } from '@tauri-apps/api/core';
 import { open as openFilePicker } from '@tauri-apps/plugin-dialog';
+import { cn } from 'cn';
 import { Folder, ImagePlus } from 'lucide-react';
 import { Button } from '../ui/button';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '../ui/input-group';
 
 export default function CollectionPanel() {
   const { data: activeCollecionPath } = useActiveCollectionPath();
@@ -39,18 +35,18 @@ export default function CollectionPanel() {
 
   return (
     <div className='flex h-full w-full flex-col gap-4'>
-      <InputGroup className='cursor-pointer' onClick={onCollectionOpen}>
-        <InputGroupInput // TODO: Replace with custom div for better behavior
-          type='text'
-          disabled
-          className='text-foreground'
-          placeholder='<Pick Collection>'
-          value={activeCollecionPath ?? ''}
-        />
-        <InputGroupAddon align='inline-end'>
-          <Folder />
-        </InputGroupAddon>
-      </InputGroup>
+      <div
+        onClick={onCollectionOpen}
+        className={cn(
+          'border-input text-foreground bg-secondary flex w-full cursor-pointer items-center justify-between rounded-md border px-2.5 py-2 text-base shadow-xs',
+          activeCollecionPath === null && 'text-muted-foreground'
+        )}
+      >
+        <span className='m-0 text-sm'>
+          {activeCollecionPath ?? '<Open Collection>'}
+        </span>
+        <Folder className='h-5 w-5' />
+      </div>
 
       <div className='flex flex-col gap-2'>
         <div className='flex justify-between'>
