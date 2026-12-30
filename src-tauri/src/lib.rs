@@ -2,7 +2,7 @@ use state::AppState;
 use std::sync::RwLock;
 use tauri::{App, Manager};
 
-use crate::collection::CollectionManager;
+use crate::commands::ActiveManager;
 
 mod commands;
 mod common;
@@ -13,7 +13,7 @@ mod collection;
 fn app_setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(AppState {
         active_collection: RwLock::new(None),
-        collection_manager: CollectionManager {},
+        collection_manager: ActiveManager {},
     });
 
     Ok(())

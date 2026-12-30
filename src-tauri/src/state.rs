@@ -1,9 +1,9 @@
 use std::sync::{Arc, RwLock};
 
-use crate::collection::{Collection, CollectionManager};
+use crate::collection::CollectionManager;
 
 #[derive(Debug)]
-pub struct AppState {
-    pub active_collection: RwLock<Option<Arc<Collection>>>,
-    pub collection_manager: CollectionManager,
+pub struct AppState<M: CollectionManager> {
+    pub active_collection: RwLock<Option<Arc<M::Collection>>>,
+    pub collection_manager: M,
 }

@@ -3,11 +3,17 @@ use std::{fs, path::Path, sync::Arc};
 use rusqlite::params;
 use tauri::State;
 
-use crate::{common::ImagerAppError, state::AppState};
+use crate::{
+    collection::{CollectionManager, sqlite::SqliteCollectionManager},
+    common::ImagerAppError,
+    state::AppState,
+};
+
+pub type ActiveManager = SqliteCollectionManager;
 
 #[tauri::command]
 pub async fn pick_collection(
-    state: State<'_, AppState>,
+    state: State<'_, AppState<ActiveManager>>,
     path: &str,
 ) -> Result<Option<String>, ImagerAppError> {
     let path = Path::new(path);
@@ -33,7 +39,7 @@ pub async fn pick_collection(
 
 #[tauri::command]
 pub async fn import_images(
-    state: State<'_, AppState>,
+    state: State<'_, AppState<ActiveManager>>,
     paths: Vec<&str>,
 ) -> Result<(), ImagerAppError> {
     let active_collection = state
@@ -79,7 +85,7 @@ pub async fn import_images(
 
 #[tauri::command]
 pub async fn get_active_collection_path(
-    state: State<'_, AppState>,
+    state: State<'_, AppState<ActiveManager>>,
 ) -> Result<Option<String>, ImagerAppError> {
     let col = state
         .active_collection
