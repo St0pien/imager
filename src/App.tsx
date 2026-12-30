@@ -4,13 +4,10 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { invoke } from '@tauri-apps/api/core';
-import { open as openFilePicker } from '@tauri-apps/plugin-dialog';
-import { Folder, ImagePlus } from 'lucide-react';
 import './App.css';
+import CollectionPanel from './components/sidebar/CollectionPanel';
 import { Badge } from './components/ui/badge';
 import {
   Card,
@@ -18,11 +15,6 @@ import {
   CardFooter,
   CardHeader,
 } from './components/ui/card';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from './components/ui/input-group';
 import {
   ResizableHandle,
   ResizablePanel,
@@ -34,33 +26,6 @@ import { cn } from './lib/utils';
 
 function App() {
   const dark = useDevThemeSwitch();
-
-  const onClick = async () => {
-    const path = await openFilePicker({
-      directory: true,
-    });
-
-    try {
-      const result = await invoke('pick_collection', { path });
-      console.log('Selected', result);
-    } catch (err: unknown) {
-      console.log('Instance', typeof err);
-      console.log(err);
-    }
-  };
-
-  const onImport = async () => {
-    const paths = await openFilePicker({
-      multiple: true,
-    });
-
-    try {
-      await invoke('import_images', { paths });
-    } catch (err: unknown) {
-      console.log('Instance', typeof err);
-      console.log(err);
-    }
-  };
 
   return (
     <main
@@ -77,46 +42,7 @@ function App() {
                 <AccordionItem>
                   <AccordionTrigger>Collection</AccordionTrigger>
                   <AccordionContent>
-                    <div className='flex h-full w-full flex-col gap-4'>
-                      <InputGroup className='cursor-pointer' onClick={onClick}>
-                        <InputGroupInput
-                          type='text'
-                          disabled
-                          placeholder='/home/st0pien/'
-                        />
-                        <InputGroupAddon align='inline-end'>
-                          <Folder />
-                        </InputGroupAddon>
-                      </InputGroup>
-
-                      <div className='flex flex-col gap-2'>
-                        <div className='flex justify-between'>
-                          <div className='text-muted-foreground'>Images:</div>
-                          <div className='font-bold'>2300</div>
-                        </div>
-                        <div className='flex justify-between'>
-                          <div className='text-muted-foreground'>Active:</div>
-                          <div className='font-bold'>800</div>
-                        </div>
-                        <div className='flex justify-between'>
-                          <div className='text-muted-foreground'>
-                            Total Size:
-                          </div>
-                          <div className='font-bold'>200 MB</div>
-                        </div>
-                        <div className='flex justify-between'>
-                          <div className='text-muted-foreground'>
-                            Metadata Size:
-                          </div>
-                          <div className='font-bold'>20 MB</div>
-                        </div>
-                      </div>
-
-                      <Button onClick={onImport}>
-                        <ImagePlus />
-                        Import Photos
-                      </Button>
-                    </div>
+                    <CollectionPanel />
                   </AccordionContent>
                 </AccordionItem>
                 <AccordionItem>
